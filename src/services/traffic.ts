@@ -1,4 +1,4 @@
-import { eq, and, gte, lt, sql, isNotNull } from "drizzle-orm";
+import { eq, and, gte, lt, sql, isNotNull, ne } from "drizzle-orm";
 import type { Db } from "../db/index";
 import { nodes, users, trafficLogs, type Node } from "../db/schema";
 import { getXrayClient } from "./xray/pool";
@@ -153,7 +153,7 @@ export async function syncAllNodes(db: Db): Promise<SyncResult[]> {
   const enabledNodes = db
     .select()
     .from(nodes)
-    .where(and(eq(nodes.enabled, 1), isNotNull(nodes.stats_port)))
+    .where(and(eq(nodes.enabled, 1), isNotNull(nodes.stats_port), ne(nodes.external, 1)))
     .all();
 
   const start = Date.now();

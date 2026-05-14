@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import type { Db } from "../db/index";
 import { nodes, users, userNodes, type Node, type User } from "../db/schema";
 
@@ -40,23 +40,35 @@ export function getNodeActiveUsers(db: Db, nodeId: string): User[] {
     .filter(isUserActive);
 }
 
-/** Get all nodes of a given protocol assigned to a user. */
+/**
+ * Get all nodes of a given protocol assigned to a user, restricted to those
+ * managed by this TunPilot. External nodes are excluded — they have no
+ * SSH/userpass to deploy to.
+ */
 export function getUserNodesByProtocol(db: Db, userId: string, protocol: string): Node[] {
   return db
     .select({ node: nodes })
     .from(nodes)
     .innerJoin(userNodes, eq(userNodes.node_id, nodes.id))
-    .where(and(eq(userNodes.user_id, userId), eq(nodes.protocol, protocol), eq(nodes.enabled, 1)))
+    .where(and(
+      eq(userNodes.user_id, userId),
+      eq(nodes.protocol, protocol),
+      eq(nodes.enabled, 1),
+      ne(nodes.external, 1),
+    ))
     .all()
     .map((r) => r.node);
 }
 
-/** Get all enabled nodes of a given protocol. */
+/**
+ * Get all enabled nodes of a given protocol that this TunPilot manages.
+ * External nodes are excluded.
+ */
 export function getEnabledNodesByProtocol(db: Db, protocol: string): Node[] {
   return db
     .select()
     .from(nodes)
-    .where(and(eq(nodes.protocol, protocol), eq(nodes.enabled, 1)))
+    .where(and(eq(nodes.protocol, protocol), eq(nodes.enabled, 1), ne(nodes.external, 1)))
     .all();
 }
 

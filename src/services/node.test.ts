@@ -65,6 +65,35 @@ describe("addNode", () => {
   });
 });
 
+describe("external node", () => {
+  test("接受 external 字段及外部凭据", () => {
+    const node = addNode(db, {
+      name: "borrowed",
+      host: "203.0.113.9",
+      port: 443,
+      protocol: "hysteria2",
+      external: 1,
+      external_username: "shared",
+      external_password: "borrowedpass",
+    });
+    expect(node.external).toBe(1);
+    expect(node.external_username).toBe("shared");
+    expect(node.external_password).toBe("borrowedpass");
+  });
+
+  test("默认 external=0、凭据字段为 null", () => {
+    const node = addNode(db, {
+      name: "managed",
+      host: "1.1.1.1",
+      port: 443,
+      protocol: "hysteria2",
+    });
+    expect(node.external).toBe(0);
+    expect(node.external_username).toBeNull();
+    expect(node.external_password).toBeNull();
+  });
+});
+
 describe("listNodes", () => {
   test("无节点时返回空数组", () => {
     const nodes = listNodes(db);

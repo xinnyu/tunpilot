@@ -47,6 +47,11 @@ export async function getNodeHealthStatuses(db: Db): Promise<NodeHealthStatus[]>
         return { id: node.id, name: node.name, status: "disabled" };
       }
 
+      // External nodes: we don't probe them — another TunPilot owns the stats.
+      if (node.external === 1) {
+        return { id: node.id, name: node.name, status: "external" };
+      }
+
       if (node.protocol === "hysteria2" && node.stats_port) {
         const status = await pingHysteriaStats(node).catch(() => "offline");
         return { id: node.id, name: node.name, status };

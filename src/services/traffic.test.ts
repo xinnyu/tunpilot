@@ -271,6 +271,33 @@ describe("syncAllNodes", () => {
     const results = await syncAllNodes(db);
     expect(results).toEqual([]);
   });
+
+  test("external 节点即便有 stats_port 也跳过", async () => {
+    const managed = createNodeWithStats({ name: "managed", host: "1.1.1.1" });
+    addNode(db, {
+      name: "external",
+      host: "2.2.2.2",
+      port: 443,
+      protocol: "hysteria2",
+      stats_port: 9090,
+      stats_secret: "secret",
+      external: 1,
+      external_username: "shared",
+      external_password: "borrowed",
+    });
+    createUser(db, { name: "alice", password: "pass" });
+
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls++;
+      return new Response(JSON.stringify({ alice: { tx: 1, rx: 1 } }));
+    }) as any;
+
+    const results = await syncAllNodes(db);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.nodeId).toBe(managed.id);
+    expect(fetchCalls).toBe(1);
+  });
 });
 
 describe("getTrafficStats", () => {

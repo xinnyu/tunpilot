@@ -16,6 +16,11 @@ export interface Node {
   port: number
   protocol: string
   enabled: number
+  external?: number
+  external_username?: string | null
+  external_password?: string | null
+  sni?: string | null
+  insecure?: number
   created_at: string
 }
 
@@ -30,7 +35,7 @@ export interface Subscription {
 export interface NodeHealth {
   id: string
   name: string
-  status: "online" | "offline" | "degraded" | "disabled" | "unknown" | string
+  status: "online" | "offline" | "degraded" | "disabled" | "external" | "unknown" | string
 }
 
 export interface HealthResponse {

@@ -300,6 +300,35 @@ describe("订阅服务", () => {
       expect(result).toBeNull();
     });
 
+    test("external 节点出现在订阅中，密码使用节点上的 external 凭据", () => {
+      const user = createUser(db, { name: "dora", password: "tunpilot-pass" });
+      const managed = addNode(db, {
+        name: "Managed-Node",
+        host: "1.1.1.1",
+        port: 443,
+        protocol: "hysteria2",
+      });
+      const external = addNode(db, {
+        name: "External-Node",
+        host: "2.2.2.2",
+        port: 443,
+        protocol: "hysteria2",
+        external: 1,
+        external_username: "shared",
+        external_password: "borrowed",
+      });
+      assignNodesToUser(db, user.id, [managed.id, external.id]);
+      const sub = generateSubscription(db, user.id, "clash");
+      const result = getSubscriptionConfig(db, sub.token);
+      expect(result).not.toBeNull();
+
+      expect(result!.content).toContain('name: "Managed-Node"');
+      expect(result!.content).toContain('password: "dora:tunpilot-pass"');
+
+      expect(result!.content).toContain('name: "External-Node"');
+      expect(result!.content).toContain('password: "shared:borrowed"');
+    });
+
     test("仅包含已启用的节点", () => {
       const user = createUser(db, { name: "charlie", password: "pass" });
       const n1 = addNode(db, {

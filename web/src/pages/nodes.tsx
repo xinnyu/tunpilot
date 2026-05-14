@@ -18,6 +18,7 @@ type StatusTone = "success" | "warning" | "danger" | "neutral"
 
 function resolveStatus(node: Node, healthStatus?: string): { tone: StatusTone; label: string } {
   if (node.enabled !== 1) return { tone: "neutral", label: "已停用" }
+  if (node.external === 1 || healthStatus === "external") return { tone: "neutral", label: "外部 (不探测)" }
   switch (healthStatus) {
     case "online": return { tone: "success", label: "在线" }
     case "degraded": return { tone: "warning", label: "降级" }
@@ -123,7 +124,10 @@ export default function NodesPage() {
                         </div>
                       </td>
                       <td className="px-4 py-4">
-                        <Badge tone="brand">{n.protocol}</Badge>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Badge tone="brand">{n.protocol}</Badge>
+                          {n.external === 1 && <Badge tone="neutral">外部</Badge>}
+                        </div>
                       </td>
                       <td className="px-4 py-4 font-mono text-[14px] text-ink-muted">
                         {n.host}:{n.port}
@@ -189,6 +193,9 @@ interface NodeFormValues {
   ssh_alias: string
   insecure: boolean
   enabled: boolean
+  external: boolean
+  external_username: string
+  external_password: string
 }
 
 function toFormValues(n: Node | null): NodeFormValues {
@@ -204,6 +211,9 @@ function toFormValues(n: Node | null): NodeFormValues {
     ssh_alias: (node?.ssh_alias as string) ?? "",
     insecure: (node?.insecure as number) === 1,
     enabled: n ? (n.enabled === 1) : true,
+    external: (node?.external as number) === 1,
+    external_username: (node?.external_username as string) ?? "",
+    external_password: (node?.external_password as string) ?? "",
   }
 }
 
@@ -223,12 +233,16 @@ function NodeFormDialog({ initial, onClose }: { initial: Node | null; onClose: (
         host: v.host.trim(),
         port: parseInt(v.port, 10),
         protocol: v.protocol,
-        stats_port: v.stats_port ? parseInt(v.stats_port, 10) : null,
         sni: v.sni || null,
         hy2_version: v.hy2_version || null,
-        ssh_alias: v.ssh_alias || null,
         insecure: v.insecure ? 1 : 0,
         enabled: v.enabled ? 1 : 0,
+        external: v.external ? 1 : 0,
+        // External nodes are managed elsewhere: never push SSH, never poll stats.
+        stats_port: v.external ? null : (v.stats_port ? parseInt(v.stats_port, 10) : null),
+        ssh_alias: v.external ? null : (v.ssh_alias || null),
+        external_username: v.external ? (v.external_username || null) : null,
+        external_password: v.external ? (v.external_password || null) : null,
       }
       if (isEdit) {
         return api.patch(`/nodes/${initial!.id}`, payload)
@@ -249,6 +263,7 @@ function NodeFormDialog({ initial, onClose }: { initial: Node | null; onClose: (
     v.name.trim().length > 0 &&
     v.host.trim().length > 0 &&
     Number.isFinite(parseInt(v.port, 10)) &&
+    (!v.external || (v.external_username.trim().length > 0 && v.external_password.trim().length > 0)) &&
     !mutation.isPending
 
   return (
@@ -315,15 +330,17 @@ function NodeFormDialog({ initial, onClose }: { initial: Node | null; onClose: (
               placeholder="tokyo.example.com"
             />
           </Field>
-          <Field label="Stats 端口" htmlFor="n-stats" hint="健康检查端点，留空跳过">
-            <Input
-              id="n-stats"
-              type="number"
-              value={v.stats_port}
-              onChange={(e) => set("stats_port", e.target.value)}
-              placeholder="8080"
-            />
-          </Field>
+          {!v.external && (
+            <Field label="Stats 端口" htmlFor="n-stats" hint="健康检查端点，留空跳过">
+              <Input
+                id="n-stats"
+                type="number"
+                value={v.stats_port}
+                onChange={(e) => set("stats_port", e.target.value)}
+                placeholder="8080"
+              />
+            </Field>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label="HY2 版本" htmlFor="n-hy2" hint="仅 Hysteria2 需要">
@@ -334,16 +351,43 @@ function NodeFormDialog({ initial, onClose }: { initial: Node | null; onClose: (
               placeholder="2.6.2"
             />
           </Field>
-          <Field label="SSH Alias" htmlFor="n-ssh" hint="用于远程下发配置">
-            <Input
-              id="n-ssh"
-              value={v.ssh_alias}
-              onChange={(e) => set("ssh_alias", e.target.value)}
-              placeholder="tokyo"
-            />
-          </Field>
+          {!v.external && (
+            <Field label="SSH Alias" htmlFor="n-ssh" hint="用于远程下发配置">
+              <Input
+                id="n-ssh"
+                value={v.ssh_alias}
+                onChange={(e) => set("ssh_alias", e.target.value)}
+                placeholder="tokyo"
+              />
+            </Field>
+          )}
         </div>
-        <div className="flex items-center gap-6 pt-1">
+        {v.external && (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="外部用户名" htmlFor="n-ext-u" hint="对方 TunPilot 给的 hy2 用户名">
+              <Input
+                id="n-ext-u"
+                value={v.external_username}
+                onChange={(e) => set("external_username", e.target.value)}
+                placeholder="shared"
+              />
+            </Field>
+            <Field label="外部密码" htmlFor="n-ext-p" hint="对方 TunPilot 给的 hy2 密码">
+              <Input
+                id="n-ext-p"
+                value={v.external_password}
+                onChange={(e) => set("external_password", e.target.value)}
+                placeholder="borrowed"
+              />
+            </Field>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
+          <CheckboxRow
+            label="外部节点 (由别的 TunPilot 管，不下发不探测)"
+            checked={v.external}
+            onChange={(c) => set("external", c)}
+          />
           <CheckboxRow
             label="允许自签证书 (insecure)"
             checked={v.insecure}

@@ -133,6 +133,46 @@ describe("syncHysteriaNodes", () => {
   });
 });
 
+describe("external nodes", () => {
+  test("reconcile 跳过 external 节点，不访问 SSH", async () => {
+    addNode(db, {
+      name: "external-hy2",
+      host: "10.0.0.9",
+      port: 443,
+      protocol: "hysteria2",
+      external: 1,
+      external_username: "shared",
+      external_password: "borrowed",
+    });
+
+    const results = await reconcileAllHysteriaNodes(db);
+
+    expect(results).toHaveLength(0);
+    expect(mockSshExec).not.toHaveBeenCalled();
+    expect(mockSshWriteFile).not.toHaveBeenCalled();
+  });
+
+  test("用户被分配 external 节点时也不触发同步", async () => {
+    const node = addNode(db, {
+      name: "external-hy2",
+      host: "10.0.0.9",
+      port: 443,
+      protocol: "hysteria2",
+      external: 1,
+      external_username: "shared",
+      external_password: "borrowed",
+    });
+    const user = createTestUser();
+    assignNodesToUser(db, user.id, [node.id]);
+
+    const errors = await syncUserToHysteriaNodes(db, user.id);
+
+    expect(errors).toHaveLength(0);
+    expect(mockSshExec).not.toHaveBeenCalled();
+    expect(mockSshWriteFile).not.toHaveBeenCalled();
+  });
+});
+
 describe("reconcileAllHysteriaNodes", () => {
   test("对所有 Hysteria2 节点做全量对账", async () => {
     const node = createHy2Node();

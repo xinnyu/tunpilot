@@ -21,6 +21,12 @@ export const nodes = sqliteTable("nodes", {
   cert_fingerprint: text("cert_fingerprint"),
   insecure: integer("insecure").default(0),
   enabled: integer("enabled").default(1),
+  // External node: not managed by this TunPilot. Skip SSH config push and
+  // traffic stats sync; subscriptions use the node-level credentials below
+  // instead of per-user TunPilot credentials.
+  external: integer("external").default(0),
+  external_username: text("external_username"),
+  external_password: text("external_password"),
   created_at: text("created_at").default(sql`(datetime('now'))`),
 });
 

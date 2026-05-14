@@ -29,9 +29,13 @@ export function initDatabase(path: string): Db {
       cert_fingerprint TEXT,
       insecure      INTEGER DEFAULT 0,
       enabled       INTEGER DEFAULT 1,
+      external          INTEGER DEFAULT 0,
+      external_username TEXT,
+      external_password TEXT,
       created_at    TEXT DEFAULT (datetime('now'))
     )
   `);
+  migrateNodesExternal(sqlite);
 
   sqlite.run(`
     CREATE TABLE IF NOT EXISTS users (
@@ -93,6 +97,14 @@ export function initDatabase(path: string): Db {
   sqlite.run(`CREATE INDEX IF NOT EXISTS idx_traffic_logs_user_node ON traffic_logs(user_id, node_id)`);
 
   return drizzle(sqlite, { schema });
+}
+
+function migrateNodesExternal(sqlite: Database): void {
+  const cols = sqlite.query("PRAGMA table_info(nodes)").all() as { name: string }[];
+  const have = new Set(cols.map((c) => c.name));
+  if (!have.has("external")) sqlite.run("ALTER TABLE nodes ADD COLUMN external INTEGER DEFAULT 0");
+  if (!have.has("external_username")) sqlite.run("ALTER TABLE nodes ADD COLUMN external_username TEXT");
+  if (!have.has("external_password")) sqlite.run("ALTER TABLE nodes ADD COLUMN external_password TEXT");
 }
 
 function migrateTrafficLogsCascade(sqlite: Database): void {

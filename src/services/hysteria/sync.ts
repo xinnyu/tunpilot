@@ -98,6 +98,9 @@ export async function deployNodeUsers(db: Db, node: Node): Promise<ReconcileResu
       errors: [],
     };
 
+    // External nodes are managed by another TunPilot; we never push config.
+    if (node.external === 1) return result;
+
     if (!node.ssh_user && !node.ssh_alias) {
       result.errors.push("Node has no SSH config (ssh_user or ssh_alias required)");
       return result;
